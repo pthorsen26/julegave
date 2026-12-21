@@ -251,6 +251,7 @@ h1 {
   var BRUSH = 30;            // scratch radius in CSS pixels
   var REVEAL_AT = 0.58;      // share of the paper that must be gone before the rest falls away
   var HINT_START = "Skrap bort papiret med fingeren";
+  var TAG_LINES = ["Til Girlfriend", "fra Boyfriend"];   // the two lines on the gift tag
 
   var parcel = document.getElementById("parcel");
   var prize = document.getElementById("prize");
@@ -398,9 +399,9 @@ h1 {
     c.fill();
 
     // gift tag
-    var tw = w * 0.5, th = tw * 0.42;
+    var tw = w * 0.58, th = tw * 0.46;
     c.save();
-    c.translate(w * 0.62, h * 0.63);
+    c.translate(w * 0.63, h * 0.63);
     c.rotate(-0.07);
     c.shadowColor = "rgba(40, 0, 8, 0.5)";
     c.shadowBlur = 12;
@@ -427,14 +428,18 @@ h1 {
     // words
     c.textAlign = "center";
     c.textBaseline = "middle";
+    var size = th * 0.3;
+    var room = tw * 0.74;
+    c.font = "400 " + size + "px Gloock, Georgia, serif";
+    var widest = Math.max(c.measureText(TAG_LINES[0]).width, c.measureText(TAG_LINES[1]).width);
+    if (widest > room) {
+      size *= room / widest;
+      c.font = "400 " + size + "px Gloock, Georgia, serif";
+    }
     c.fillStyle = "#7f0d22";
-    c.font = "400 " + (th * 0.4) + "px Gloock, Georgia, serif";
-    c.fillText("Skrap her", tw * 0.05, -th * 0.1);
-    c.font = "600 " + (th * 0.15) + "px Figtree, system-ui, sans-serif";
+    c.fillText(TAG_LINES[0], tw * 0.06, -size * 0.58);
     c.fillStyle = "#8a6a2a";
-    if ("letterSpacing" in c) c.letterSpacing = "0.16em";
-    c.fillText("TIL DEG", tw * 0.05, th * 0.26);
-    if ("letterSpacing" in c) c.letterSpacing = "0px";
+    c.fillText(TAG_LINES[1], tw * 0.06, size * 0.62);
     c.restore();
 
     c.restore();
