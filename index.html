@@ -182,11 +182,6 @@ h1 {
   color: var(--paper-dim);
   font-size: 16px;
 }
-#hint.done {
-  color: var(--paper);
-  font-family: var(--font-display);
-  font-size: 22px;
-}
 
 #rewrap {
   appearance: none;
@@ -253,7 +248,6 @@ h1 {
   var BRUSH = 30;            // scratch radius in CSS pixels
   var REVEAL_AT = 0.58;      // share of the paper that must be gone before the rest falls away
   var HINT_START = "Skrap bort papiret med fingeren";
-  var HINT_DONE = "God jul, kjære!";
 
   var parcel = document.getElementById("parcel");
   var prize = document.getElementById("prize");
@@ -555,8 +549,7 @@ h1 {
     wrap.classList.add("gone");
     wrap.setAttribute("aria-hidden", "true");
     wrap.tabIndex = -1;
-    hint.textContent = HINT_DONE;
-    hint.classList.add("done");
+    hint.textContent = "";
     rewrapBtn.hidden = false;
     if (celebrate) confetti();
   }
@@ -569,7 +562,6 @@ h1 {
     wrap.removeAttribute("aria-hidden");
     wrap.tabIndex = 0;
     hint.textContent = HINT_START;
-    hint.classList.remove("done");
     rewrapBtn.hidden = true;
   });
 
