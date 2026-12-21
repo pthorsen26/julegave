@@ -154,10 +154,11 @@ h1 {
 }
 
 #wrap {
+  /* One pixel larger than the parcel on every side, so the photo never shows along the edge. */
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
   display: block;
   touch-action: none;
   cursor: grab;
@@ -447,7 +448,7 @@ h1 {
   }
 
   function fit(keep) {
-    var rect = parcel.getBoundingClientRect();
+    var rect = wrap.getBoundingClientRect();
     if (!rect.width) return;
     var old = null;
     if (keep && wrap.width) {
