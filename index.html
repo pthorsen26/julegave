@@ -267,13 +267,6 @@ h1 {
 #rewrap:focus-visible { outline: 2px solid var(--gold); }
 #rewrap[hidden] { display: none; }
 
-#credits {
-  margin: 0;
-  font-size: 10px;
-  color: var(--paper-dim);
-  opacity: 0.7;
-}
-
 #fx {
   position: fixed;
   inset: 0;
@@ -331,7 +324,6 @@ h1 {
     <!-- Photos: "Bangkok Skyline" by Delilah Hart, CC BY 2.0, flickr.com/photos/181994600@N06/48615424482,
          ourtravelmix.com/best-rooftop-bars-in-bangkok. "The Sarojin Swimming Pool" via Rod Eime,
          CC BY-ND 2.0, flickr.com/photos/rodeime/15889501523. -->
-    <p id="credits" hidden>Foto: Delilah Hart (CC BY 2.0) og Rod Eime (CC BY-ND 2.0), Flickr</p>
   </footer>
 </main>
 <canvas id="fx" aria-hidden="true"></canvas>
@@ -351,7 +343,6 @@ h1 {
   var wrap = document.getElementById("wrap");
   var hint = document.getElementById("hint");
   var rewrapBtn = document.getElementById("rewrap");
-  var credits = document.getElementById("credits");
   var fx = document.getElementById("fx");
   var ctx = wrap.getContext("2d");
   var fxCtx = fx.getContext("2d");
@@ -654,7 +645,6 @@ h1 {
     wrap.tabIndex = -1;
     hint.textContent = "";
     rewrapBtn.hidden = false;
-    credits.hidden = false;
     if (celebrate) confetti();
   }
 
@@ -667,7 +657,6 @@ h1 {
     wrap.tabIndex = 0;
     hint.textContent = HINT_START;
     rewrapBtn.hidden = true;
-    credits.hidden = true;
   });
 
   // ---- Flakes and confetti ------------------------------------------------
