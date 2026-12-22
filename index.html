@@ -652,7 +652,10 @@ h1 {
     wrap.tabIndex = -1;
     hint.textContent = "";
     rewrapBtn.hidden = false;
-    if (celebrate) confetti();
+    if (celebrate) {
+      confetti();
+      if (testMode !== "test" && testMode !== "test-nedtelling") notifyOpened(testMode === "test-varsel");
+    }
   }
 
   rewrapBtn.addEventListener("click", function () {
@@ -746,6 +749,7 @@ h1 {
   // The paper cannot be scratched before 24 December 2026 at 18:00 Norwegian time (17:00 UTC).
   // Test links:  #test             opens straight away
   //              #test-nedtelling  pretends the parcel opens 20 seconds after the page loads
+  //              #test-varsel      opens straight away and sends a test notice when the paper comes off
   var UNLOCK_AT = Date.UTC(2026, 11, 24, 17, 0, 0);
   var WHEN_TEXT = "Kan åpnes julaften kl. 18:00";
 
@@ -831,7 +835,7 @@ h1 {
   }
 
   function startLock() {
-    if (testMode === "test") { unlock(); return; }
+    if (testMode === "test" || testMode === "test-varsel") { unlock(); return; }
     if (testMode === "test-nedtelling") {
       deviceClock = true;
       UNLOCK_AT = Date.now() + 20000;
@@ -846,6 +850,38 @@ h1 {
     }
     lockTimer = setInterval(checkLock, 250);
     checkLock();
+  }
+
+  // ---- Notice to the giver ------------------------------------------------
+  // When the paper comes off for real, the page sends one short e-mail through Web3Forms.
+  // The key only lets that service send to the address it was created for. Empty key = no notice.
+  var NOTIFY_KEY = "";
+  var NOTIFY_FLAG = "julegave-varsel-sendt";
+
+  function notifyOpened(isTest) {
+    if (!NOTIFY_KEY || !window.fetch || !window.FormData) return;
+    var already = false;
+    try { already = localStorage.getItem(NOTIFY_FLAG) === "1"; } catch (e) {}
+    if (already && !isTest) return;          // one notice per phone is enough
+
+    var when = "";
+    try {
+      when = new Date(timeNow() || Date.now()).toLocaleString("nb-NO", {
+        timeZone: "Europe/Oslo", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+      });
+    } catch (e) {}
+
+    var form = new FormData();
+    form.append("access_key", NOTIFY_KEY);
+    form.append("subject", isTest ? "Test: varsel fra julegaven" : "Pakken er åpnet!");
+    form.append("from_name", "Julegaven");
+    form.append("message", (isTest ? "Dette er en test. " : "") + "Papiret ble skrapt bort" + (when ? " " + when : "") + ".");
+
+    fetch("https://api.web3forms.com/submit", {
+      method: "POST", headers: { Accept: "application/json" }, body: form, keepalive: true
+    }).then(function (r) {
+      if (r.ok && !isTest) { try { localStorage.setItem(NOTIFY_FLAG, "1"); } catch (e) {} }
+    }).catch(function () {});
   }
 
   // ---- Start --------------------------------------------------------------
