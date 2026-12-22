@@ -180,6 +180,44 @@ h1 {
   text-align: center;
 }
 
+.lock-line { margin: 0 0 8px; }
+
+.countdown {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+}
+.countdown .cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 44px;
+}
+.countdown .cell[hidden] { display: none; }
+.countdown b {
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
+}
+.countdown i {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--paper-dim);
+}
+
+#wrap.locked { cursor: not-allowed; }
+.parcel.nudge { animation: nudge 0.42s ease; }
+@keyframes nudge {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.4deg); }
+  80% { transform: rotate(-0.7deg); }
+}
+
 #hint {
   margin: 0;
   color: var(--paper-dim);
@@ -212,6 +250,7 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   #wrap { transition-duration: 0.01s; }
+  .parcel.nudge { animation: none; }
 }
 </style>
 </head>
@@ -237,7 +276,16 @@ h1 {
   </div>
 
   <footer class="foot">
-    <p id="hint" aria-live="polite">Skrap bort papiret med fingeren</p>
+    <div id="lock" hidden>
+      <p class="eyebrow lock-line">Kan åpnes julaften kl. 18:00</p>
+      <div class="countdown" id="countdown" role="timer" aria-label="Tid igjen til pakken kan åpnes">
+        <span class="cell" id="cd-days-cell"><b id="cd-days">0</b><i id="cd-days-label">dager</i></span>
+        <span class="cell"><b id="cd-hours">00</b><i>timer</i></span>
+        <span class="cell"><b id="cd-mins">00</b><i>min</i></span>
+        <span class="cell"><b id="cd-secs">00</b><i>sek</i></span>
+      </div>
+    </div>
+    <p id="hint" aria-live="polite" hidden>Skrap bort papiret med fingeren</p>
     <button id="rewrap" type="button" hidden>Pakk inn igjen</button>
   </footer>
 </main>
@@ -515,6 +563,7 @@ h1 {
   wrap.addEventListener("pointerdown", function (e) {
     if (revealed) return;
     e.preventDefault();
+    if (locked) { nudge(); return; }
     try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
     last = point(e);
     scratch(last, last);
@@ -545,7 +594,7 @@ h1 {
   wrap.addEventListener("pointercancel", lift);
 
   wrap.addEventListener("keydown", function (e) {
-    if (revealed) return;
+    if (revealed || locked) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); reveal(true); }
   });
 
@@ -649,6 +698,112 @@ h1 {
     else { running = false; fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight); }
   }
 
+  // ---- Time lock ----------------------------------------------------------
+  // The paper cannot be scratched before 24 December 2026 at 18:00 Norwegian time (17:00 UTC).
+  // Test links:  #test             opens straight away
+  //              #test-nedtelling  pretends the parcel opens 20 seconds after the page loads
+  var UNLOCK_AT = Date.UTC(2026, 11, 24, 17, 0, 0);
+  var WHEN_TEXT = "Kan åpnes julaften kl. 18:00";
+
+  var lockBox = document.getElementById("lock");
+  var cd = {
+    daysCell: document.getElementById("cd-days-cell"),
+    days: document.getElementById("cd-days"),
+    daysLabel: document.getElementById("cd-days-label"),
+    hours: document.getElementById("cd-hours"),
+    mins: document.getElementById("cd-mins"),
+    secs: document.getElementById("cd-secs")
+  };
+  var locked = true;
+  var siteClock = null;        // the time as the web site reported it, tied to a steady local timer
+  var deviceClock = false;     // fall back to the phone's own clock if the site cannot be asked
+  var lockTimer = 0, syncTimer = 0;
+  var testMode = (location.hash || "").replace("#", "");
+
+  function two(n) { return n < 10 ? "0" + n : "" + n; }
+
+  function timeNow() {
+    if (siteClock) return siteClock.at + (performance.now() - siteClock.perf);
+    return deviceClock ? Date.now() : null;
+  }
+
+  // Ask the site what time it is, so changing the clock on the phone does not open the parcel.
+  function askTheTime() {
+    if (location.protocol.indexOf("http") !== 0 || !window.fetch) {
+      deviceClock = true;
+      return Promise.resolve();
+    }
+    var asked = performance.now();
+    return fetch(location.href.split("#")[0], { method: "HEAD", cache: "no-store" }).then(function (r) {
+      var stamp = Date.parse(r.headers.get("date") || "");
+      if (isNaN(stamp)) throw new Error("no date");
+      var got = performance.now();
+      siteClock = { at: stamp + (got - asked) / 2, perf: got };
+    }).catch(function () {
+      if (!siteClock) deviceClock = true;
+    });
+  }
+
+  function nudge() {
+    parcel.classList.remove("nudge");
+    void parcel.offsetWidth;
+    parcel.classList.add("nudge");
+  }
+
+  function showLocked(left) {
+    var s = Math.ceil(left / 1000);
+    var d = Math.floor(s / 86400);
+    cd.daysCell.hidden = d === 0;
+    cd.days.textContent = d;
+    cd.daysLabel.textContent = d === 1 ? "dag" : "dager";
+    cd.hours.textContent = two(Math.floor((s % 86400) / 3600));
+    cd.mins.textContent = two(Math.floor((s % 3600) / 60));
+    cd.secs.textContent = two(s % 60);
+    if (lockBox.hidden) {
+      lockBox.hidden = false;
+      hint.hidden = true;
+      wrap.classList.add("locked");
+      wrap.setAttribute("aria-label", "Innpakket gave. " + WHEN_TEXT + ".");
+    }
+  }
+
+  function unlock() {
+    locked = false;
+    clearInterval(lockTimer);
+    clearInterval(syncTimer);
+    lockBox.hidden = true;
+    hint.hidden = false;
+    wrap.classList.remove("locked");
+    wrap.setAttribute("aria-label", "Innpakket gave. Skrap bort papiret med fingeren, eller trykk Enter for å åpne.");
+  }
+
+  function checkLock() {
+    if (!locked) return;
+    var t = timeNow();
+    if (t === null) return;              // still waiting for the site to answer
+    var left = UNLOCK_AT - t;
+    if (left <= 0) unlock();
+    else showLocked(left);
+  }
+
+  function startLock() {
+    if (testMode === "test") { unlock(); return; }
+    if (testMode === "test-nedtelling") {
+      deviceClock = true;
+      UNLOCK_AT = Date.now() + 20000;
+    } else {
+      askTheTime().then(checkLock);
+      // If the site has not answered within a few seconds, go by the phone's clock.
+      setTimeout(function () { if (!siteClock) { deviceClock = true; checkLock(); } }, 4000);
+      syncTimer = setInterval(function () { askTheTime().then(checkLock); }, 120000);
+      document.addEventListener("visibilitychange", function () {
+        if (locked && document.visibilityState === "visible") askTheTime().then(checkLock);
+      });
+    }
+    lockTimer = setInterval(checkLock, 250);
+    checkLock();
+  }
+
   // ---- Start --------------------------------------------------------------
   function start(saved) {
     var fontsReady = document.fonts && document.fonts.load
@@ -661,7 +816,8 @@ h1 {
     fontsReady.then(function () {
       fit(false);
       prize.classList.add("ready");
-      if (saved && saved.revealed) reveal(false);
+      if (saved && saved.revealed) { unlock(); reveal(false); }
+      else startLock();
     });
 
     var resizeTimer = 0;
